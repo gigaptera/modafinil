@@ -33,6 +33,7 @@ enum L {
         "lid_enable": "Keep awake with lid closed…",
         "lid_approve": "Approve helper in Settings…",
         "lid_on": "Awake with lid closed",
+        "keep_display_awake": "Keep display awake",
 
         "launch_at_login": "Launch at login",
         "quit": "Quit Modafinil",
@@ -52,6 +53,7 @@ enum L {
         "lid_enable": "フタを閉じても継続…",
         "lid_approve": "設定でヘルパーを承認…",
         "lid_on": "フタを閉じても継続",
+        "keep_display_awake": "画面もスリープしない",
 
         "launch_at_login": "ログイン時に起動",
         "quit": "Modafinil を終了",
@@ -99,37 +101,41 @@ final class SleepPreventer {
         return max(0, fireDate.timeIntervalSinceNow)
     }
 
-    func toggle(duration: TimeInterval?) {
-        isActive ? deactivate() : activate(duration: duration)
+    func toggle(duration: TimeInterval?, keepDisplayAwake: Bool = false) {
+        isActive ? deactivate() : activate(duration: duration, keepDisplayAwake: keepDisplayAwake)
     }
 
-    func activate(duration: TimeInterval?) {
+    func activate(duration: TimeInterval?, keepDisplayAwake: Bool = false) {
+        guard !isActive else { return }
+
         // Use proper typed constants (more robust than string literals).
         // PreventSystemSleep is the primary one (what Amphetamine-style tools rely on).
+        var sysID: IOPMAssertionID = 0
         let sysResult = IOPMAssertionCreateWithName(
             kIOPMAssertionTypePreventSystemSleep as CFString,
             IOPMAssertionLevel(kIOPMAssertionLevelOn),
             "Modafinil: preventing system sleep" as CFString,
-            &systemAssertionID
+            &sysID
         )
+        guard sysResult == kIOReturnSuccess else { return }
+        systemAssertionID = sysID
 
         // Secondary system idle assertion.
-        _ = IOPMAssertionCreateWithName(
+        var idleID: IOPMAssertionID = 0
+        let idleResult = IOPMAssertionCreateWithName(
             kIOPMAssertionTypePreventUserIdleSystemSleep as CFString,
             IOPMAssertionLevel(kIOPMAssertionLevelOn),
             "Modafinil: preventing idle sleep" as CFString,
-            &idleAssertionID
+            &idleID
         )
+        if idleResult == kIOReturnSuccess {
+            idleAssertionID = idleID
+        }
 
-        // Display sleep prevention (helps keep lock from triggering on lid close).
-        _ = IOPMAssertionCreateWithName(
-            kIOPMAssertionTypePreventUserIdleDisplaySleep as CFString,
-            IOPMAssertionLevel(kIOPMAssertionLevelOn),
-            "Modafinil: preventing display sleep / lock" as CFString,
-            &displayAssertionID
-        )
-
-        guard sysResult == kIOReturnSuccess else { return }
+        // Display sleep is allowed by default; opt in via menu when needed.
+        if keepDisplayAwake {
+            acquireDisplayAssertion()
+        }
 
         isActive = true
 
@@ -144,6 +150,35 @@ final class SleepPreventer {
         }
     }
 
+    func setKeepDisplayAwake(_ enabled: Bool) {
+        guard isActive else { return }
+        if enabled {
+            acquireDisplayAssertion()
+        } else {
+            releaseDisplayAssertion()
+        }
+    }
+
+    private func acquireDisplayAssertion() {
+        guard displayAssertionID == 0 else { return }
+        var id: IOPMAssertionID = 0
+        let result = IOPMAssertionCreateWithName(
+            kIOPMAssertionTypePreventUserIdleDisplaySleep as CFString,
+            IOPMAssertionLevel(kIOPMAssertionLevelOn),
+            "Modafinil: preventing display sleep / lock" as CFString,
+            &id
+        )
+        if result == kIOReturnSuccess {
+            displayAssertionID = id
+        }
+    }
+
+    private func releaseDisplayAssertion() {
+        guard displayAssertionID != 0 else { return }
+        IOPMAssertionRelease(displayAssertionID)
+        displayAssertionID = 0
+    }
+
     func deactivate() {
         timer?.invalidate()
         timer = nil
@@ -156,10 +191,7 @@ final class SleepPreventer {
             IOPMAssertionRelease(idleAssertionID)
             idleAssertionID = 0
         }
-        if displayAssertionID != 0 {
-            IOPMAssertionRelease(displayAssertionID)
-            displayAssertionID = 0
-        }
+        releaseDisplayAssertion()
 
         HelperManager.shared.setDisableSleep(false)
 

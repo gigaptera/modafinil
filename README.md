@@ -4,7 +4,7 @@
 
 Keep your Mac awake while AI agents run. A minimal macOS menu bar app — left-click the pill icon to toggle, right-click to configure.
 
-[![Download](https://img.shields.io/badge/Download-v1.2.1-0099FF?style=flat-square)](https://gigaptera.com/modafinil)
+[![Download](https://img.shields.io/badge/Download-v1.2.2-0099FF?style=flat-square)](https://gigaptera.com/modafinil)
 [![macOS](https://img.shields.io/badge/macOS-14.0%2B-lightgrey?style=flat-square&logo=apple)](https://gigaptera.com/modafinil)
 [![License](https://img.shields.io/badge/License-Free-brightgreen?style=flat-square)](https://gigaptera.com/modafinil)
 
@@ -25,9 +25,14 @@ Open the DMG and drag Modafinil to Applications. Apple-notarized — no security
 | **Auto-stop timer** | 30 min / 1 hour / 2 hours / 4 hours / Unlimited (localized: Japanese only when system language is Japanese) |
 | **Launch at login** | Configure from the right-click menu |
 | **Lid-closed mode** | Optional privileged helper keeps a standalone MacBook awake with the lid shut (clamshell), via `pmset disablesleep` |
+| **Display sleep allowed** | Lets your display sleep normally to avoid unnecessary heat and battery drain; opt in to **Keep display awake** from the right-click menu when needed |
 | **No Dock icon** | Lives only in the menu bar |
 
 ## Changelog
+
+### v1.2.2
+- **Allow display sleep by default**: Modafinil no longer acquires `PreventUserIdleDisplaySleep` automatically, preventing unnecessary heat and battery drain during long or overnight runs.
+- **Opt-in Keep display awake toggle**: Added **Keep display awake** to the right-click menu (persisted across launches and applied immediately while active without interrupting system sleep prevention or the countdown timer).
 
 ### v1.2.1
 - **Reliable lid-closed (clamshell) mode** via an optional privileged helper. Enable it once from the right-click menu (a one-time approval in System Settings → Login Items). A root `LaunchDaemon` then toggles `pmset disablesleep` — the only mechanism that actually keeps a standalone MacBook awake with the lid shut. Replaces the previous best-effort `caffeinate` approach.
@@ -60,12 +65,11 @@ PROD=1 ./build.sh
 
 ## How it works
 
-While active, Modafinil holds three IOPM assertions:
+While active, Modafinil holds two system IOPM assertions by default:
 - `PreventSystemSleep`
 - `PreventUserIdleSystemSleep`
-- `PreventUserIdleDisplaySleep` (blocks the display-sleep timer that triggers auto-lock)
 
-These keep the Mac awake while the lid is open, and are released on deactivate. They do **not** override clamshell sleep — for the lid-closed case, see below.
+This keeps your Mac awake while letting the display sleep normally. If you also want to block display sleep and auto-lock, enable **Keep display awake** in the right-click menu to opt in to `PreventUserIdleDisplaySleep` (toggles immediately even while active). Assertions are released on deactivate. They do **not** override clamshell sleep — for the lid-closed case, see below.
 
 ## Lid-closed / Clamshell mode
 
