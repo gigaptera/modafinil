@@ -6,6 +6,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var statusItem: NSStatusItem?
     private let preventer = SleepPreventer()
 
+    private var keepDisplayAwake: Bool {
+        get { UserDefaults.standard.bool(forKey: "keepDisplayAwake") }
+        set { UserDefaults.standard.set(newValue, forKey: "keepDisplayAwake") }
+    }
+
     func applicationDidFinishLaunching(_ notification: Notification) {
         NSApp.setActivationPolicy(.accessory)
 
@@ -27,7 +32,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             showMenu(sender)
         } else {
             let dur = (SleepDuration(rawValue: UserDefaults.standard.string(forKey: "duration") ?? "") ?? .unlimited).seconds
-            preventer.toggle(duration: dur)
+            preventer.toggle(duration: dur, keepDisplayAwake: keepDisplayAwake)
         }
     }
 
@@ -65,6 +70,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         menu.addItem(.separator())
         menu.addItem(lidModeItem())
 
+        let displayItem = NSMenuItem(title: L.string("keep_display_awake"), action: #selector(toggleKeepDisplayAwake), keyEquivalent: "")
+        displayItem.state = keepDisplayAwake ? .on : .off
+        menu.addItem(displayItem)
+
         menu.addItem(.separator())
 
         let loginItem = NSMenuItem(title: L.string("launch_at_login"), action: #selector(toggleLogin), keyEquivalent: "")
@@ -99,6 +108,11 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     @objc private func disableLidMode() {
         HelperManager.shared.setDisableSleep(false)
         HelperManager.shared.unregister()
+    }
+
+    @objc private func toggleKeepDisplayAwake() {
+        keepDisplayAwake.toggle()
+        preventer.setKeepDisplayAwake(keepDisplayAwake)
     }
 
     @objc private func stop() { preventer.deactivate() }
