@@ -14,7 +14,7 @@ set -e
 
 MODE="personal"
 SIGNING_IDENTITY=""
-VERSION="1.2.2"
+VERSION="1.3.0"
 APP_NAME="Modafinil"
 DMG_NAME="${APP_NAME}-${VERSION}.dmg"
 
